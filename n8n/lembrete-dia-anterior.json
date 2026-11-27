@@ -1,0 +1,134 @@
+{
+  "name": "ServiFlow — Lembrete do dia anterior",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "serviflow",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Receber do ServiFlow",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "5f0c1e2a-7b3d-4c8e-9a10-3c5e7f9b1d20"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Guarda (ou atualiza) cada serviço enviado pelo app.\n// Os dados ficam na \"static data\" do workflow: só persistem com o workflow ATIVO\n// (em execuções de teste manual o n8n não salva).\nconst store = $getWorkflowStaticData('global');\nstore.jobs = store.jobs || {};\n\nfor (const item of $input.all()) {\n  const p = item.json.body ?? item.json;\n  if (p.event === 'teste' || !p.job) continue;\n\n  const encerrado = ['cancelado', 'concluido'].includes(p.job.status);\n  if (p.event === 'servico.excluido' || encerrado) {\n    delete store.jobs[p.job.id];\n    continue;\n  }\n\n  const anterior = store.jobs[p.job.id];\n  // Se a data mudou, o cliente precisa de um novo lembrete.\n  const mesmaData = anterior && anterior.job.date === p.job.date;\n  store.jobs[p.job.id] = {\n    job: p.job,\n    client: p.client,\n    business: p.business,\n    remindedAt: mesmaData ? anterior.remindedAt : null,\n  };\n}\n\nreturn [{ json: { servicosGuardados: Object.keys(store.jobs).length } }];"
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Guardar serviço",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 18
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Todo dia às 18h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Encontra os serviços de amanhã que ainda não receberam lembrete e monta a mensagem.\nconst store = $getWorkflowStaticData('global');\nconst jobs = store.jobs || {};\nconst tz = 'America/Sao_Paulo';\nconst agora = DateTime.now().setZone(tz);\nconst amanha = agora.plus({ days: 1 }).toISODate();\nconst saida = [];\n\nconst primeiroNome = (nome) => (nome || '').trim().split(/\\s+/)[0] || '';\nconst duracao = (min) => {\n  if (!min) return '';\n  const h = Math.floor(min / 60);\n  const m = min % 60;\n  if (!h) return `${m} min`;\n  return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`;\n};\nconst dinheiro = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });\n\nfor (const [id, e] of Object.entries(jobs)) {\n  const quando = DateTime.fromISO(e.job.date).setZone(tz).setLocale('pt-BR');\n\n  // Limpeza: serviços que já passaram não precisam ficar guardados.\n  if (quando < agora.minus({ days: 1 })) {\n    delete jobs[id];\n    continue;\n  }\n  if (quando.toISODate() !== amanha || e.remindedAt || !e.client?.whatsapp) continue;\n\n  const cliente = primeiroNome(e.client.name);\n  const profissional = primeiroNome(e.business.professional);\n  const empresa = (e.business.name || '').trim();\n  const diaSemana = quando.toFormat('cccc');\n  const restante = e.job.price - (e.job.paidAmount || 0);\n\n  const linhas = [\n    `Olá${cliente ? `, *${cliente}*` : ''}! 👋`,\n    '',\n    `Aqui é ${profissional ? `o *${profissional}*` : 'a equipe'}${empresa ? `, da *${empresa}*` : ''}. Passando para lembrar do nosso compromisso de *amanhã*:`,\n    '',\n    `🔧 *Serviço:* ${e.job.title}`,\n    `📅 *Data:* ${diaSemana.charAt(0).toUpperCase() + diaSemana.slice(1)}, ${quando.toFormat('dd/LL')}`,\n    `⏰ *Horário:* ${quando.toFormat('HH:mm')}`,\n  ];\n  if (e.job.durationMin) linhas.push(`⏳ *Duração prevista:* ${duracao(e.job.durationMin)}`);\n  if (restante > 0) linhas.push(`💰 *Valor:* ${dinheiro(restante)}`);\n  linhas.push(\n    '',\n    '✅ Está tudo certo? Responda *OK* para confirmar.',\n    '🔄 Precisa remarcar? É só responder esta mensagem.',\n    '',\n    'Até amanhã! 😊',\n  );\n\n  // Marca antes de enviar para nunca mandar duas vezes.\n  e.remindedAt = new Date().toISOString();\n  saida.push({ json: { jobId: id, number: e.client.whatsapp, text: linhas.join('\\n') } });\n}\n\nreturn saida;"
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Serviços de amanhã",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.callbell.eu/v1/messages/send",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer COLE-SUA-CHAVE-AQUI"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ to: '+' + $json.number, from: 'whatsapp', type: 'text', channel_uuid: 'COLE-O-UUID-DO-CANAL', content: { text: $json.text } }) }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Enviar WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Receber do ServiFlow": {
+      "main": [
+        [
+          {
+            "node": "Guardar serviço",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Todo dia às 18h": {
+      "main": [
+        [
+          {
+            "node": "Serviços de amanhã",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Serviços de amanhã": {
+      "main": [
+        [
+          {
+            "node": "Enviar WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "pinData": {}
+}

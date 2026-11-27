@@ -11,7 +11,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#2347E8",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -20,6 +20,31 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O ServiFlow precisa acessar suas fotos para registrar o antes e depois dos serviços.",
+          "cameraPermission": "O ServiFlow usa a câmera para fotografar o antes e depois dos serviços."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#2347E8"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O ServiFlow usa a localização para mostrar o endereço do cliente no mapa."
+        }
+      ],
+      "expo-font",
+      "expo-secure-store"
+    ],
+    "scheme": "serviflow"
   }
 }
