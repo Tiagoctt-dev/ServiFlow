@@ -10,7 +10,7 @@ const job = (p: Partial<Job> & Pick<Job, 'id' | 'date'>): Job => ({
 });
 const base = (jobs: Job[], profile: Partial<AppData['profile']> = {}): AppData => {
   const d = emptyData();
-  return { ...d, clients: [{ id: 'c1', name: 'Ana Souza', phone: '11', createdAt: at(8) }], jobs, profile: { ...d.profile, dailySummaryHour: null, ...profile } };
+  return { ...d, clients: [{ id: 'c1', name: 'Ana Souza', phone: '11', createdAt: at(8) }], jobs, profile: { ...d.profile, dailySummaryHour: null, eveningAgendaHour: null, ...profile } };
 };
 
 describe('plano de notificações', () => {
@@ -42,6 +42,19 @@ describe('plano de notificações', () => {
     expect(summaries).toHaveLength(1);
     expect(summaries[0].date.toISOString()).toBe(at(7, 0, 12));
     expect(summaries[0].body).toContain('09:00');
+  });
+
+  it('agenda de amanhã chega na véspera, com os serviços em ordem', () => {
+    const plan = planNotifications(base([
+      job({ id: 'j2', date: at(14, 0, 12), title: 'Instalação de chuveiro' }),
+      job({ id: 'j1', date: at(9, 0, 12) }),
+      job({ id: 'x', date: at(10, 0, 13), status: 'cancelado' }),
+    ], { eveningAgendaHour: 19, notifyMinutesBefore: 15 }), now);
+    const ag = plan.filter((n) => n.kind === 'agenda_amanha');
+    expect(ag).toHaveLength(1);
+    expect(ag[0].date.toISOString()).toBe(at(19, 0, 11));
+    expect(ag[0].title).toBe('🗓️ Amanhã: 2 serviços');
+    expect(ag[0].body.split('\n')).toEqual(['09:00 Troca de tomada (Ana Souza)', '14:00 Instalação de chuveiro (Ana Souza)']);
   });
 
   it('respeita o limite de agendamentos do iOS', () => {

@@ -84,6 +84,7 @@ export function sanitize(raw: Loose): AppData {
     ...profileRaw,
     messageTemplates: { ...(profileRaw.messageTemplates ?? {}) },
     dailySummaryHour: profileRaw.dailySummaryHour === undefined ? blankProfile.dailySummaryHour : profileRaw.dailySummaryHour,
+    eveningAgendaHour: profileRaw.eveningAgendaHour === undefined ? blankProfile.eveningAgendaHour : profileRaw.eveningAgendaHour,
   };
   const maxNumber = quotes.reduce((m, q) => Math.max(m, num(q.number)), 0);
   return {

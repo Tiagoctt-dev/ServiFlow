@@ -20,6 +20,7 @@ const UNITS = ['un', 'metro', 'hora', 'm²', 'ponto'];
 const LEADS = [15, 30, 60, 120, 1440];
 const SUMMARY_HOURS: (number | null)[] = [null, 6, 7, 8, 9];
 
+const EVENING_HOURS: (number | null)[] = [null, 18, 19, 20, 21];
 /** Palavras usadas para reconhecer o serviço em descrições faladas (radicais simples). */
 const stemsFor = (name: string) => [...new Set(keywordsOf(name).map((w) => w.slice(0, Math.max(4, w.length - 2))))].slice(0, 3);
 
@@ -206,6 +207,13 @@ export default function Settings() {
         <Text style={styles.muted}>
           Sem chave, o ServiFlow usa regras locais sobre o seu catálogo e histórico (offline, sem custo) e deixa isso indicado em cada resultado. Com uma chave da API da Anthropic, textos e interpretação passam a ser feitos pelo Claude — os dados necessários para cada pedido são enviados à Anthropic e o uso é cobrado na sua conta.
         </Text>
+            <Text style={styles.label}>Agenda de amanhã (na noite anterior)</Text>
+            <Row style={{ flexWrap: 'wrap' }}>
+              {EVENING_HOURS.map((h) => (
+                <Chip key={String(h)} label={h === null ? 'Desligado' : `${h}h`} selected={(p.eveningAgendaHour ?? null) === h} onPress={() => updateProfile({ eveningAgendaHour: h })} />
+              ))}
+            </Row>
+            <Text style={styles.muted}>Na véspera, você recebe os serviços do dia seguinte para conferir e se preparar.</Text>
         <Field
           label="Chave da API Anthropic (opcional)"
           value={keyInput}

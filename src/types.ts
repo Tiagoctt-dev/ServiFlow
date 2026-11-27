@@ -144,6 +144,8 @@ export interface Profile {
   aiModel: AIModel;
   /** Modelos de mensagem personalizados (sobrescrevem os padrões). */
   messageTemplates: Partial<Record<MessageType, string>>;
+  /** Hora (na véspera) em que o prestador recebe a agenda de amanhã, ou null para desligar. */
+  eveningAgendaHour: number | null;
   /** URL do Webhook do n8n que recebe os serviços (opcional) */
   webhookUrl?: string;
 }

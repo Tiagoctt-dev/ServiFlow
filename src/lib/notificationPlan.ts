@@ -14,7 +14,7 @@ export const MAX_SCHEDULED = 60;
 const DAILY_SUMMARY_DAYS = 7;
 const PAYMENT_REMINDER_AFTER_DAYS = 3;
 
-export type PlannedKind = 'lembrete' | 'atraso' | 'resumo' | 'pagamento' | 'orcamento';
+export type PlannedKind = 'lembrete' | 'atraso' | 'resumo' | 'agenda_amanha' | 'pagamento' | 'orcamento';
 
 export interface PlannedNotification {
   kind: PlannedKind;
@@ -79,6 +79,28 @@ export function planNotifications(data: AppData, now = new Date()): PlannedNotif
         date: when,
         title: `📅 Hoje: ${plural(jobs.length, 'serviço', 'serviços')}`,
         body: `Primeiro às ${fmtTime(first.date)} — ${first.title} (${clients.get(first.clientId)?.name ?? 'cliente'})`,
+        data: { route: '/agenda' },
+      });
+    }
+  }
+
+  // Agenda de amanhã, na véspera: o prestador confere à noite o que tem no dia seguinte.
+  if (p.eveningAgendaHour !== null && p.eveningAgendaHour !== undefined) {
+    for (let i = 1; i <= DAILY_SUMMARY_DAYS; i++) {
+      const day = addDays(startOfDay(now), i);
+      const when = atHour(addDays(day, -1), p.eveningAgendaHour);
+      if (when.getTime() <= t) continue;
+      const jobs = data.jobs
+        .filter((j) => isOpen(j) && startOfDay(new Date(j.date)).getTime() === day.getTime())
+        .sort((a, b) => jobStart(a) - jobStart(b));
+      if (!jobs.length) continue;
+      const lines = jobs.slice(0, 4).map((j) => `${fmtTime(j.date)} ${j.title} (${clients.get(j.clientId)?.name ?? 'cliente'})`);
+      if (jobs.length > 4) lines.push(`+ ${jobs.length - 4}`);
+      plan.push({
+        kind: 'agenda_amanha',
+        date: when,
+        title: `🗓️ Amanhã: ${plural(jobs.length, 'serviço', 'serviços')}`,
+        body: lines.join('\n'),
         data: { route: '/agenda' },
       });
     }

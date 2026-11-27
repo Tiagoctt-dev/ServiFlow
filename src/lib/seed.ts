@@ -11,6 +11,7 @@ export const blankProfile: Profile = {
   notificationsEnabled: true,
   notifyMinutesBefore: 60,
   dailySummaryHour: 7,
+  eveningAgendaHour: 19,
   aiModel: 'claude-opus-5-5',
   messageTemplates: {},
 };
